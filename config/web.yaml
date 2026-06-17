@@ -1,0 +1,28 @@
+# Internet roda como contexto auxiliar: nunca bloqueia o modo voz.
+search:
+  enabled: true
+  provider: exa
+  daily_budget: 100
+  min_interval_seconds: 20
+  dedupe_ttl_seconds: 300
+  cooldown_seconds: 900
+  max_results: 5
+  max_summary_chars: 900
+  usage_path: data/web_budget.json
+
+cache:
+  ttl_seconds: 900
+
+exa:
+  api_key_env: EXA_API_KEY
+  endpoint: https://api.exa.ai/search
+  type: auto
+  contents:
+    text: true
+    highlights: true
+
+brave:
+  api_key_env: BRAVE_SEARCH_API_KEY
+  endpoint: https://api.search.brave.com/res/v1/web/search
+  country: br
+  search_lang: pt-br

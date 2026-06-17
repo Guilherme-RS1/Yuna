@@ -1,0 +1,83 @@
+# Vision stack da Yuna.
+# A visao local roda sempre em background; a visao cloud e limitada por budget.
+
+capture:
+  enabled: true
+  backend: auto
+  interval_seconds: 1.0
+  resize_width: 1280
+  resize_height: 720
+  latest_screenshot_path: data/latest_screenshot.png
+
+myopic:
+  enabled: true
+  ocr_enabled: true
+  ocr_interval_seconds: 3.0
+  max_text_items: 12
+  min_change_score: 0.05
+  max_summary_chars: 420
+
+activity:
+  enabled: true
+
+eagle:
+  enabled: true
+  provider: gemini
+  fallback_providers:
+    - groq
+    - openrouter
+  min_interval_seconds: 180
+  cooldown_seconds: 900
+  daily_budget: 40
+  mosaic_frames: 6
+  jpeg_quality: 80
+  default_policy:
+    min_interval_seconds: 300
+    min_change_score: 0.08
+    cost: 1
+  activity_policies:
+    coding:
+      min_interval_seconds: 300
+      min_change_score: 0.12
+      cost: 1
+    terminal:
+      min_interval_seconds: 240
+      min_change_score: 0.15
+      cost: 1
+    video:
+      min_interval_seconds: 180
+      min_change_score: 0.06
+      cost: 1
+    game:
+      min_interval_seconds: 120
+      min_change_score: 0.08
+      cost: 1
+    browser:
+      min_interval_seconds: 300
+      min_change_score: 0.10
+      cost: 1
+    document:
+      min_interval_seconds: 420
+      min_change_score: 0.10
+      cost: 1
+    desktop:
+      min_interval_seconds: 600
+      min_change_score: 0.20
+      cost: 1
+
+providers:
+  gemini:
+    model: gemini-3.5-flash
+    api_key_env: GEMINI_API_KEY
+    endpoint: https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent
+  groq:
+    model: meta-llama/llama-4-scout-17b-16e-instruct
+    api_key_env: GROQ_API_KEY
+    endpoint: https://api.groq.com/openai/v1/chat/completions
+  openrouter:
+    model: openrouter/free
+    api_key_env: OPENROUTER_API_KEY
+    endpoint: https://openrouter.ai/api/v1/chat/completions
+
+logging:
+  min_error_interval_seconds: 20

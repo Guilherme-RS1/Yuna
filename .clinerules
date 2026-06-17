@@ -1,0 +1,124 @@
+# Yuna Core Architecture Rules
+# Versão 2.0 — Full-Duplex & Anti-Lixo Edition
+
+## 1. Princípios de Engenharia
+
+- **Desacoplamento Estrito**: A Yuna é composta por serviços independentes (Vision, Brain,
+  Observability). Um serviço nunca deve importar outro diretamente, exceto via interfaces
+  ou bus de eventos.
+- **Resiliência (Anti-Crash)**: Nenhum serviço deve derrubar a thread principal. Use
+  `try-except` em loops de processamento e threads daemon.
+- **Sem Assincronia (Asyncio)**: Proibido o uso de `asyncio` em serviços de background.
+  Utilize `threading` com `Event` para controle de vida e `Lock` para acesso a recursos
+  compartilhados.
+
+## 2. Padrões de Visão (Vision Stack)
+
+- **Lazy Loading**: Serviços pesados (Grounding, SAM, DINO) devem ser carregados apenas
+  quando instanciados, evitando consumo desnecessário de VRAM.
+- **Event-Driven Context**: O estado vivo da visão deve trafegar por `observability.bus`
+  e cache em memória. Arquivos em `data/` são permitidos apenas para snapshots, debug,
+  auditoria ou insumos técnicos como `data/latest_screenshot.png`; nunca como canal
+  principal de contexto visual para o cérebro da Yuna.
+- **Configuração**: Todos os parâmetros (paths, intervalos, modelos) devem ser extraídos de
+  `config/*.yaml` usando `pathlib`.
+
+## 3. Qualidade de Código
+
+- **Strict Typing**: Todas as funções devem ter type hints (`from __future__ import annotations`).
+- **Pathlib**: É proibido o uso de `os.path`. Utilize exclusivamente `pathlib.Path` para
+  manipulação de arquivos.
+- **Documentação**: Todo novo módulo deve ter uma docstring descrevendo sua responsabilidade
+  e o padrão de thread utilizado.
+
+## 4. Filosofia de IA
+
+- **Latência de Áudio**: Ao modificar o fluxo de pensamento (`think.py`), priorize a
+  velocidade. O contexto visual deve vir de cache em memória atualizado por eventos,
+  em formato compacto, sem OCR bruto e sem leitura de arquivos de contexto no caminho
+  crítico da resposta.
+- **Imersão**: O objetivo final é uma assistente que pareça natural. O código deve priorizar
+  a legibilidade para facilitar ajustes finos no comportamento da Yuna.
+
+## 5. Fluxo de Trabalho do Cline
+
+- Antes de codar, verifique se a funcionalidade já existe em um serviço.
+- Após rodar um comando que altera o sistema, sempre execute um teste de fumaça (smoke test).
+- Se o Ollama falhar, o sistema deve emitir um aviso via `observability.bus` e não travar.
+
+## 6. Regras Anti-Lixo (OBRIGATÓRIO em toda task)
+
+Estas regras são **inegociáveis**. O Cline deve segui-las em todas as tasks sem exceção.
+
+### 6.1 Antes de criar qualquer arquivo
+
+- **Leia o arquivo existente inteiro** antes de modificá-lo. Nunca sobreponha sem ler.
+- Verifique se a função/classe que você vai criar **já existe** em outro módulo.
+- Se for adicionar um parâmetro ou constante, **procure primeiro** se já existe com outro nome.
+
+### 6.2 Durante a implementação
+
+- **Proibido deixar código comentado** no commit final. Código morto = delete, não comenta.
+- **Proibido imports não utilizados**. Se importou e não usou, remova antes de finalizar.
+- **Proibido variáveis não utilizadas** (underscore `_` é aceitável apenas se necessário).
+- **Proibido `# TODO` ou `# FIXME`** sem uma issue correspondente. Se não vai resolver agora,
+  não escreve.
+- **Proibido duplicar constantes**. Se `_BARGE_IN_THRESHOLD` já existe em `vad.py`, não crie
+  `BARGE_IN_THRESHOLD` em outro arquivo.
+- Ao modificar um arquivo, **remova trechos substituídos imediatamente**. Não deixe a versão
+  antiga comentada "por segurança".
+
+### 6.3 Após cada modificação de arquivo
+
+Antes de marcar uma task como concluída, execute obrigatoriamente na ordem abaixo:
+
+```bash
+# 1. Verificação estática de lint e imports
+ruff check .
+
+# 2. Verificação de tipos
+mypy yuna/
+
+# 3. Smoke test — garante que o sistema sobe sem erros de importação
+.venv/bin/python -m yuna.main voice
+```
+
+Se qualquer um dos três falhar, **a task NÃO está concluída**. Corrija e re-execute antes
+de reportar como feito.
+
+### 6.4 Checklist de limpeza pós-task
+
+Antes de finalizar, responda mentalmente cada item. Se qualquer resposta for "não", corrija:
+
+- [ ] Removi todos os imports não utilizados que eu adicionei?
+- [ ] Removi código comentado que ficou para trás?
+- [ ] As constantes novas estão no lugar correto (não duplicadas)?
+- [ ] O arquivo que modifiquei ficou menor ou igual em complexidade ao original?
+- [ ] Rodei `ruff check .` e está limpo?
+- [ ] Rodei `mypy yuna/` e está limpo?
+- [ ] O smoke test `.venv/bin/python -m yuna.main voice` subiu sem erros?
+
+## 7. Regras de Modificação de Arquivos Existentes
+
+- **Nunca reescreva um arquivo inteiro** quando a mudança é pontual. Use edições cirúrgicas.
+- Ao alterar uma função, preserve a assinatura a menos que a task exija explicitamente mudá-la.
+- Se precisar refatorar mais do que o escopo da task, **pare e pergunte** antes de continuar.
+- Ao adicionar um parâmetro com valor default em uma função existente, verifique **todos os
+  call sites** e atualize se necessário.
+
+## 8. Regras de Threading e Estado Compartilhado
+
+- Todo novo `threading.Event` deve ter um nome semântico e ser documentado na docstring
+  do módulo onde é criado.
+- Variáveis globais mutáveis devem ser protegidas por `threading.Lock`. Sem exceção.
+- Ao criar uma nova thread, declare `daemon=True` e documente o motivo do ciclo de vida.
+- Nunca use `time.sleep()` em loops de polling sem um `Event.wait(timeout=...)` como
+  alternativa — o `Event` permite shutdown limpo.
+
+## 9. Nomenclatura e Organização
+
+- Constantes de módulo: `_SNAKE_UPPER_CASE` com underscore prefixado (privadas ao módulo).
+- Funções internas: `_snake_case` com underscore prefixado.
+- Classes de serviço: `PascalCase` com sufixo descritivo (`Service`, `Daemon`, `Manager`).
+- Eventos do bus: `SCREAMING_SNAKE_CASE` definidos em `observability/events.py`. Nunca use
+  strings literais de evento espalhadas pelo código.

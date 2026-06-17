@@ -1,0 +1,34 @@
+# Configurações do Ruff para o Projeto Yuna
+
+target-version = "py310"
+line-length = 100
+
+[lint]
+# Seleciona as regras que queremos forçar
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+    "I",   # isort
+    "N",   # pep8-naming
+    "UP",  # pyupgrade
+    "B",   # flake8-bugbear
+    "RUF", # Ruff-specific rules
+    "TCH", # flake8-type-checking (garante imports de tipagem corretos)
+]
+
+ignore = [
+    "E501", # Ignora line-length estrito em strings ou URLs longas
+    "B008", # Permite chamadas de função em defaults de argumentos (se usado conscientemente)
+]
+
+[lint.isort]
+# Combina bem com projetos modulares
+known-first-party = ["yuna"]
+
+[format]
+# Padrão Black
+quote-style = "double"
+indent-style = "space"
+skip-magic-trailing-comma = false
+line-ending = "auto"
